@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block title %}Diagnóstico - Smart Garage{% endblock %}
+
+{% block content %}
+<div class="container">
+    <section class="page-header">
+        <h2>🔍 Diagnóstico de Fallas</h2>
+        <p>Describe los síntomas que presenta tu vehículo y te ayudaremos a identificar el problema</p>
+    </section>
+
+    <div class="diagnostico-container">
+        <div class="search-box">
+            <h3>Ingresa los síntomas</h3>
+            <form id="diagnosticoForm">
+                <textarea 
+                    id="sintomas" 
+                    placeholder="Ejemplo: El motor hace ruido extraño y pierde potencia al acelerar..."
+                    rows="5"
+                    required
+                ></textarea>
+                
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">Buscar Diagnóstico</button>
+                    <button type="button" class="btn btn-secondary" onclick="limpiarFormulario()">Limpiar</button>
+                </div>
+            </form>
+
+            <div class="tips">
+                <h4>💡 Consejos para mejor resultado:</h4>
+                <ul>
+                    <li>Describe el problema con el mayor detalle posible</li>
+                    <li>Menciona cuándo ocurre (en frío, al acelerar, al frenar, etc.)</li>
+                    <li>Incluye sonidos, olores o comportamientos anormales</li>
+                    <li>Indica si el problema es constante o intermitente</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="results-container" id="resultsContainer" style="display: none;">
+            <h3>Resultados del Diagnóstico</h3>
+            <div id="results"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('diagnosticoForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const sintomas = document.getElementById('sintomas').value;
+        const resultsContainer = document.getElementById('resultsContainer');
+        const results = document.getElementById('results');
+        
+        // Mostrar loading
+        resultsContainer.style.display = 'block';
+        results.innerHTML = '<div class="loading">Analizando síntomas...</div>';
+        
+        try {
+            const response = await fetch('/api/buscar-fallas', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ sintomas: sintomas })
+            });
+            
+            const data = await response.json();
+            
+            if (data.length === 0) {
+                results.innerHTML = `
+                    <div class="no-results">
+                        <p>❌ No se encontraron resultados para los síntomas descritos.</p>
+                        <p>Intenta describir el problema de otra manera o contacta con un mecánico profesional.</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            let html = '<div class="results-grid">';
+            
+            data.forEach((falla, index) => {
+                const urgenciaClass = falla.urgencia.toLowerCase();
+                const urgenciaIcon = falla.urgencia === 'Alta' ? '🔴' : 
+                                    falla.urgencia === 'Media' ? '🟡' : '🟢';
+                
+                html += `
+                    <div class="result-card urgencia-${urgenciaClass}">
+                        <div class="result-header">
+                            <span class="result-number">#${index + 1}</span>
+                            <span class="categoria-badge">${falla.categoria}</span>
+                            <span class="urgencia-badge">${urgenciaIcon} ${falla.urgencia}</span>
+                        </div>
+                        
+                        <div class="result-body">
+                            <h4>Síntomas identificados:</h4>
+                            <p>${falla.sintomas}</p>
+                            
+                            <h4>Posible causa:</h4>
+                            <p>${falla.causa}</p>
+                            
+                            <h4>Solución recomendada:</h4>
+                            <p>${falla.solucion}</p>
+                            
+                            <div class="result-footer">
+                                <span class="costo">💰 Costo estimado: ${falla.costo_estimado}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            html += '</div>';
+            
+            html += `
+                <div class="disclaimer">
+                    <p><strong>⚠️ Importante:</strong> Este diagnóstico es orientativo. 
+                    Se recomienda acudir con un mecánico profesional para una revisión completa.</p>
+                </div>
+            `;
+            
+            results.innerHTML = html;
+            
+        } catch (error) {
+            console.error('Error:', error);
+            results.innerHTML = `
+                <div class="error-message">
+                    <p>❌ Error al realizar el diagnóstico. Por favor intenta nuevamente.</p>
+                </div>
+            `;
+        }
+    });
+    
+    function limpiarFormulario() {
+        document.getElementById('sintomas').value = '';
+        document.getElementById('resultsContainer').style.display = 'none';
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block title %}Historial - Smart Garage{% endblock %}
+
+{% block content %}
+<div class="container">
+    <section class="page-header">
+        <h2>📋 Historial de Mantenimientos</h2>
+        <p>Registro completo de todos los mantenimientos realizados</p>
+    </section>
+
+    <div class="historial-container">
+        {% if mantenimientos %}
+            <div class="table-container">
+                <table class="historial-table">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Vehículo</th>
+                            <th>Tipo de Mantenimiento</th>
+                            <th>Descripción</th>
+                            <th>Kilometraje</th>
+                            <th>Costo</th>
+                            <th>Próximo Mant.</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for mant in mantenimientos %}
+                        <tr>
+                            <td>{{ mant['fecha'] }}</td>
+                            <td>
+                                <strong>{{ mant['marca'] }} {{ mant['modelo'] }}</strong>
+                                <br>
+                                <small>({{ mant['anio'] }})</small>
+                            </td>
+                            <td>
+                                <span class="tipo-badge">{{ mant['tipo'] }}</span>
+                            </td>
+                            <td>{{ mant['descripcion'] if mant['descripcion'] else 'Sin descripción' }}</td>
+                            <td>{{ "{:,}".format(mant['kilometraje']) if mant['kilometraje'] else '-' }} km</td>
+                            <td class="costo">${{ "{:,.2f}".format(mant['costo']) }}</td>
+                            <td>
+                                {% if mant['proximo_mantenimiento'] %}
+                                    <span class="fecha-proximo">{{ mant['proximo_mantenimiento'] }}</span>
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="5" style="text-align: right;"><strong>Total Invertido:</strong></td>
+                            <td colspan="2" class="total-costo">
+                                <strong>${{ "{:,.2f}".format(mantenimientos|sum(attribute='costo')) }}</strong>
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <div class="resumen-container">
+                <h3>📊 Resumen de Mantenimientos</h3>
+                <div class="resumen-grid">
+                    <div class="resumen-card">
+                        <div class="resumen-number">{{ mantenimientos|length }}</div>
+                        <div class="resumen-label">Total de Mantenimientos</div>
+                    </div>
+                    
+                    <div class="resumen-card">
+                        <div class="resumen-number">${{ "{:,.2f}".format(mantenimientos|sum(attribute='costo')) }}</div>
+                        <div class="resumen-label">Inversión Total</div>
+                    </div>
+                    
+                    <div class="resumen-card">
+                        <div class="resumen-number">
+                            ${{ "{:,.2f}".format((mantenimientos|sum(attribute='costo')) / (mantenimientos|length)) }}
+                        </div>
+                        <div class="resumen-label">Promedio por Mantenimiento</div>
+                    </div>
+                </div>
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <p>📋 No hay mantenimientos registrados</p>
+                <p>Ve a la sección de Vehículos para agregar mantenimientos</p>
+                <a href="/vehiculos" class="btn btn-primary">Ir a Vehículos</a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

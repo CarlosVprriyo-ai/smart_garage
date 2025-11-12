@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Smart Garage{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-brand">
+                <h1>🔧 Smart Garage</h1>
+                <p class="tagline">Asistente Virtual para Mecánica Automotriz</p>
+            </div>
+            <ul class="nav-menu">
+                <li><a href="/" class="nav-link">🏠 Inicio</a></li>
+                <li><a href="/diagnostico" class="nav-link">🔍 Diagnóstico</a></li>
+                <li><a href="/codigos-obd" class="nav-link">🔌 Códigos OBD</a></li>
+                <li><a href="/vehiculos" class="nav-link">🚗 Vehículos</a></li>
+                <li><a href="/historial" class="nav-link">📋 Historial</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <main class="main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2025 Smart Garage - Instituto Tecnológico Superior Zacatecas Occidente</p>
+            <p>Desarrollado por: Carlos Eduardo, Martin Josafat, Cruz Antonio</p>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

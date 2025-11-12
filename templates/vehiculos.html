@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+
+{% block title %}Vehículos - Smart Garage{% endblock %}
+
+{% block content %}
+<div class="container">
+    <section class="page-header">
+        <h2>🚗 Gestión de Vehículos</h2>
+        <p>Administra los vehículos registrados en el sistema</p>
+    </section>
+
+    <div class="vehiculos-container">
+        <div class="add-vehicle-section">
+            <button class="btn btn-primary" onclick="toggleFormulario()">➕ Agregar Nuevo Vehículo</button>
+            
+            <div id="formularioVehiculo" class="form-container" style="display: none;">
+                <h3>Registrar Vehículo</h3>
+                <form id="vehiculoForm">
+                    <div class="form-group">
+                        <label for="marca">Marca:</label>
+                        <input type="text" id="marca" required placeholder="Ej: Toyota, Ford, Chevrolet">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="modelo">Modelo:</label>
+                        <input type="text" id="modelo" required placeholder="Ej: Corolla, F-150, Aveo">
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="anio">Año:</label>
+                            <input type="number" id="anio" required min="1900" max="2025" placeholder="2020">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="kilometraje">Kilometraje:</label>
+                            <input type="number" id="kilometraje" required min="0" placeholder="50000">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="placa">Placa:</label>
+                        <input type="text" id="placa" placeholder="ABC-123-D">
+                    </div>
+                    
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-success">Guardar Vehículo</button>
+                        <button type="button" class="btn btn-secondary" onclick="toggleFormulario()">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="vehiculos-lista">
+            <h3>Vehículos Registrados</h3>
+            
+            {% if vehiculos %}
+                <div class="vehiculos-grid">
+                    {% for vehiculo in vehiculos %}
+                    <div class="vehiculo-card">
+                        <div class="vehiculo-header">
+                            <h4>{{ vehiculo.marca }} {{ vehiculo.modelo }}</h4>
+                            <span class="vehiculo-year">{{ vehiculo.anio }}</span>
+                        </div>
+                        <div class="vehiculo-body">
+                            <p><strong>📍 Kilometraje:</strong> {{ "{:,}".format(vehiculo.kilometraje) }} km</p>
+                            <p><strong>🔖 Placa:</strong> {{ vehiculo.placa if vehiculo.placa else 'No registrada' }}</p>
+                            <p><strong>📅 Registrado:</strong> {{ vehiculo.fecha_registro.split(' ')[0] }}</p>
+                        </div>
+                        <div class="vehiculo-actions">
+                            <button class="btn btn-small btn-primary" onclick="agregarMantenimiento({{ vehiculo.id }}, '{{ vehiculo.marca }} {{ vehiculo.modelo }}')">
+                                ➕ Registrar Mantenimiento
+                            </button>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <p>📋 No hay vehículos registrados</p>
+                    <p>Agrega tu primer vehículo usando el botón de arriba</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Modal para agregar mantenimiento -->
+<div id="modalMantenimiento" class="modal" style="display: none;">
+    <div class="modal-content">
+        <span class="close" onclick="cerrarModal()">&times;</span>
+        <h3>Registrar Mantenimiento</h3>
+        <p id="vehiculoSeleccionado"></p>
+        
+        <form id="mantenimientoForm">
+            <input type="hidden" id="vehiculoId">
+            
+            <div class="form-group">
+                <label for="tipoMantenimiento">Tipo de Mantenimiento:</label>
+                <select id="tipoMantenimiento" required>
+                    <option value="">Seleccione...</option>
+                    <option value="Cambio de aceite">Cambio de aceite</option>
+                    <option value="Revisión de frenos">Revisión de frenos</option>
+                    <option value="Cambio de filtros">Cambio de filtros</option>
+                    <option value="Revisión general">Revisión general</option>
+                    <option value="Alineación y balanceo">Alineación y balanceo</option>
+                    <option value="Cambio de llantas">Cambio de llantas</option>
+                    <option value="Revisión de batería">Revisión de batería</option>
+                    <option value="Otro">Otro</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="descripcion">Descripción:</label>
+                <textarea id="descripcion" rows="3" placeholder="Detalles adicionales..."></textarea>
+            </div>
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="fecha">Fecha:</label>
+                    <input type="date" id="fecha" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="costo">Costo:</label>
+                    <input type="number" id="costo" min="0" step="0.01" placeholder="0.00">
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="kilometrajeMantenimiento">Kilometraje actual:</label>
+                <input type="number" id="kilometrajeMantenimiento" min="0" placeholder="50000">
+            </div>
+            
+            <div class="form-actions">
+                <button type="submit" class="btn btn-success">Guardar Mantenimiento</button>
+                <button type="button" class="btn btn-secondary" onclick="cerrarModal()">Cancelar</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Establecer fecha actual por defecto
+    document.getElementById('fecha').valueAsDate = new Date();
+    
+    function toggleFormulario() {
+        const form = document.getElementById('formularioVehiculo');
+        form.style.display = form.style.display === 'none' ? 'block' : 'none';
+    }
+    
+    document.getElementById('vehiculoForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const vehiculo = {
+            marca: document.getElementById('marca').value,
+            modelo: document.getElementById('modelo').value,
+            anio: parseInt(document.getElementById('anio').value),
+            kilometraje: parseInt(document.getElementById('kilometraje').value),
+            placa: document.getElementById('placa').value
+        };
+        
+        try {
+            const response = await fetch('/api/vehiculos', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(vehiculo)
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                alert('✅ Vehículo agregado correctamente');
+                location.reload();
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('❌ Error al agregar vehículo');
+        }
+    });
+    
+    function agregarMantenimiento(vehiculoId, vehiculoNombre) {
+        document.getElementById('vehiculoId').value = vehiculoId;
+        document.getElementById('vehiculoSeleccionado').textContent = '🚗 ' + vehiculoNombre;
+        document.getElementById('modalMantenimiento').style.display = 'block';
+    }
+    
+    function cerrarModal() {
+        document.getElementById('modalMantenimiento').style.display = 'none';
+        document.getElementById('mantenimientoForm').reset();
+    }
+    
+    document.getElementById('mantenimientoForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const mantenimiento = {
+            vehiculo_id: parseInt(document.getElementById('vehiculoId').value),
+            tipo: document.getElementById('tipoMantenimiento').value,
+            descripcion: document.getElementById('descripcion').value,
+            fecha: document.getElementById('fecha').value,
+            costo: parseFloat(document.getElementById('costo').value) || 0,
+            kilometraje: parseInt(document.getElementById('kilometrajeMantenimiento').value) || 0
+        };
+        
+        try {
+            const response = await fetch('/api/mantenimientos', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(mantenimiento)
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                alert('✅ Mantenimiento registrado correctamente');
+                cerrarModal();
+            }
+        } catch (error) {
+            console.error('Error:', error);
+            alert('❌ Error al registrar mantenimiento');
+        }
+    });
+    
+    // Cerrar modal al hacer clic fuera
+    window.onclick = function(event) {
+        const modal = document.getElementById('modalMantenimiento');
+        if (event.target == modal) {
+            cerrarModal();
+        }
+    }
+</script>
+{% endblock %}

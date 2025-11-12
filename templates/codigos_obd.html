@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+
+{% block title %}Códigos OBD-II - Smart Garage{% endblock %}
+
+{% block content %}
+<div class="container">
+    <section class="page-header">
+        <h2>🔌 Códigos OBD-II</h2>
+        <p>Busca e interpreta códigos de diagnóstico de tu vehículo</p>
+    </section>
+
+    <div class="obd-container">
+        <div class="search-box">
+            <h3>Buscar Código OBD-II</h3>
+            <form id="obdForm">
+                <div class="form-group">
+                    <input 
+                        type="text" 
+                        id="codigoInput" 
+                        placeholder="Ejemplo: P0300, P0171, B0001, C1201, U0100..."
+                        required
+                        style="text-transform: uppercase;"
+                    >
+                </div>
+                
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">🔍 Buscar Código</button>
+                    <button type="button" class="btn btn-secondary" onclick="limpiarBusqueda()">Limpiar</button>
+                </div>
+            </form>
+
+            <div class="obd-info">
+                <h4>ℹ️ Tipos de Códigos OBD-II:</h4>
+                <ul>
+                    <li><strong>P (Powertrain):</strong> Motor, transmisión, sistema de emisiones</li>
+                    <li><strong>B (Body):</strong> Carrocería, airbags, sistemas de confort</li>
+                    <li><strong>C (Chassis):</strong> Frenos ABS, suspensión, dirección</li>
+                    <li><strong>U (Network):</strong> Comunicación entre módulos</li>
+                </ul>
+                
+                <div class="filter-buttons">
+                    <button class="btn btn-small btn-secondary" onclick="filtrarPorTipo('Powertrain')">Ver códigos P</button>
+                    <button class="btn btn-small btn-secondary" onclick="filtrarPorTipo('Body')">Ver códigos B</button>
+                    <button class="btn btn-small btn-secondary" onclick="filtrarPorTipo('Chassis')">Ver códigos C</button>
+                    <button class="btn btn-small btn-secondary" onclick="filtrarPorTipo('Network')">Ver códigos U</button>
+                    <button class="btn btn-small btn-secondary" onclick="mostrarTodos()">Ver todos</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="results-container" id="resultsContainer" style="display: none;">
+            <h3>Resultado de la Búsqueda</h3>
+            <div id="results"></div>
+        </div>
+
+        <div class="codigos-lista" id="codigosLista" style="display: none;">
+            <h3>Lista de Códigos OBD-II</h3>
+            <div id="listaCompleta"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('obdForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const codigo = document.getElementById('codigoInput').value.toUpperCase().trim();
+        const resultsContainer = document.getElementById('resultsContainer');
+        const results = document.getElementById('results');
+        const codigosLista = document.getElementById('codigosLista');
+        
+        // Ocultar lista y mostrar resultados
+        codigosLista.style.display = 'none';
+        resultsContainer.style.display = 'block';
+        results.innerHTML = '<div class="loading">Buscando código...</div>';
+        
+        try {
+            const response = await fetch('/api/buscar-codigo-obd', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ codigo: codigo })
+            });
+            
+            const data = await response.json();
+            
+            // Si se encontró el código exacto
+            if (data.codigo) {
+                const severidadClass = data.severidad.toLowerCase();
+                const severidadIcon = data.severidad === 'Alta' ? '🔴' : 
+                                     data.severidad === 'Media' ? '🟡' : '🟢';
+                
+                const tipoInfo = {
+                    'Powertrain': { icon: '⚙️', nombre: 'Motor/Transmisión' },
+                    'Body': { icon: '🚗', nombre: 'Carrocería' },
+                    'Chassis': { icon: '🔧', nombre: 'Chasis' },
+                    'Network': { icon: '🔌', nombre: 'Red de Comunicación' }
+                };
+                
+                const tipo = tipoInfo[data.tipo] || { icon: '📋', nombre: data.tipo };
+                
+                results.innerHTML = `
+                    <div class="obd-result-card severidad-${severidadClass}">
+                        <div class="obd-header">
+                            <h2>${data.codigo}</h2>
+                            <span class="severidad-badge">${severidadIcon} Severidad: ${data.severidad}</span>
+                        </div>
+                        
+                        <div class="obd-body">
+                            <div class="obd-section">
+                                <h4>${tipo.icon} Tipo: ${tipo.nombre}</h4>
+                            </div>
+                            
+                            <div class="obd-section">
+                                <h4>📋 Descripción:</h4>
+                                <p>${data.descripcion}</p>
+                            </div>
+                            
+                            <div class="obd-section">
+                                <h4>🔍 Causa Probable:</h4>
+                                <p>${data.causa_probable}</p>
+                            </div>
+                            
+                            <div class="obd-section">
+                                <h4>⚠️ Síntomas:</h4>
+                                <p>${data.sintomas}</p>
+                            </div>
+                            
+                            <div class="obd-section">
+                                <h4>🔧 Solución Recomendada:</h4>
+                                <p>${data.solucion}</p>
+                            </div>
+                        </div>
+                        
+                        <div class="obd-footer">
+                            <p><strong>💡 Recomendación:</strong> Se sugiere acudir con un mecánico profesional para un diagnóstico completo y reparación adecuada.</p>
+                        </div>
+                    </div>
+                `;
+            } 
+            // Si no se encontró pero hay similares
+            else if (data.similares && data.similares.length > 0) {
+                let html = `<div class="no-encontrado"><p>❌ ${data.mensaje}</p></div>`;
+                html += '<div class="similares-grid">';
+                
+                data.similares.forEach(similar => {
+                    html += `
+                        <div class="codigo-card" onclick="buscarCodigo('${similar.codigo}')">
+                            <h4>${similar.codigo}</h4>
+                            <p>${similar.descripcion}</p>
+                            <span class="ver-mas">Ver detalles →</span>
+                        </div>
+                    `;
+                });
+                
+                html += '</div>';
+                results.innerHTML = html;
+            }
+            // No se encontró nada
+            else {
+                results.innerHTML = `
+                    <div class="no-encontrado">
+                        <p>❌ ${data.mensaje}</p>
+                        <p>Verifica que el código esté escrito correctamente (ejemplo: P0300, B0001, C1201, U0100)</p>
+                    </div>
+                `;
+            }
+            
+        } catch (error) {
+            console.error('Error:', error);
+            results.innerHTML = `
+                <div class="error-message">
+                    <p>❌ Error al buscar el código. Por favor intenta nuevamente.</p>
+                </div>
+            `;
+        }
+    });
+    
+    function buscarCodigo(codigo) {
+        document.getElementById('codigoInput').value = codigo;
+        document.getElementById('obdForm').dispatchEvent(new Event('submit'));
+    }
+    
+    function limpiarBusqueda() {
+        document.getElementById('codigoInput').value = '';
+        document.getElementById('resultsContainer').style.display = 'none';
+        document.getElementById('codigosLista').style.display = 'none';
+    }
+    
+    async function filtrarPorTipo(tipo) {
+        const codigosLista = document.getElementById('codigosLista');
+        const listaCompleta = document.getElementById('listaCompleta');
+        const resultsContainer = document.getElementById('resultsContainer');
+        
+        resultsContainer.style.display = 'none';
+        codigosLista.style.display = 'block';
+        listaCompleta.innerHTML = '<div class="loading">Cargando códigos...</div>';
+        
+        try {
+            const response = await fetch(`/api/listar-codigos-obd?tipo=${tipo}`);
+            const codigos = await response.json();
+            
+            if (codigos.length === 0) {
+                listaCompleta.innerHTML = '<p class="no-encontrado">No hay códigos de este tipo.</p>';
+                return;
+            }
+            
+            let html = '<div class="codigos-grid">';
+            
+            codigos.forEach(codigo => {
+                html += `
+                    <div class="codigo-card" onclick="buscarCodigo('${codigo.codigo}')">
+                        <h4>${codigo.codigo}</h4>
+                        <p>${codigo.descripcion}</p>
+                        <span class="ver-mas">Ver detalles →</span>
+                    </div>
+                `;
+            });
+            
+            html += '</div>';
+            listaCompleta.innerHTML = html;
+            
+        } catch (error) {
+            console.error('Error:', error);
+            listaCompleta.innerHTML = '<p class="error-message">Error al cargar los códigos.</p>';
+        }
+    }
+    
+    async function mostrarTodos() {
+        await filtrarPorTipo('');
+    }
+</script>
+{% endblock %}
